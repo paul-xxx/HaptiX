@@ -9,12 +9,28 @@ import android.os.IBinder
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HapticPlayerService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var mediaSession: MediaSessionCompat? = null
     private val binder = LocalBinder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var softwareHaptics: SoftwareHaptics
+    private var envelope: ByteArray? = null
+    private var envelopeJob: Job? = null
+
+    /** Drive the Vibrator ourselves when the audio HAL can't play haptic channels. */
+    var useSoftwareHaptics: Boolean = !SoftwareHaptics.isNativeSupported()
+        private set
 
     var playlist: List<HapticFile> = emptyList()
     var currentIndex: Int = -1
@@ -41,6 +57,8 @@ class HapticPlayerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        softwareHaptics = SoftwareHaptics(this)
+        android.util.Log.i("HaptiX", "Haptics mode: ${if (useSoftwareHaptics) "software" else "native"}, sdk=${android.os.Build.VERSION.SDK_INT}, model=${android.os.Build.MODEL}")
         setupMediaSession()
         createNotificationChannel()
         handler.post(progressRunnable)
@@ -65,6 +83,9 @@ class HapticPlayerService : Service() {
         currentIndex = index
         val file = playlist[index]
 
+        softwareHaptics.stop()
+        loadEnvelope(file)
+
         mediaPlayer?.release()
         mediaPlayer = MediaPlayer().apply {
             setDataSource(this@HapticPlayerService, file.uri)
@@ -72,16 +93,19 @@ class HapticPlayerService : Service() {
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .setHapticChannelsMuted(false)
+                    .setHapticChannelsMuted(useSoftwareHaptics)
                     .build()
             )
             setOnPreparedListener {
                 start()
                 updateNotification()
                 updatePlaybackState(true)
+                syncHaptics()
                 onTrackChanged?.invoke(currentIndex)
             }
+            setOnSeekCompleteListener { syncHaptics() }
             setOnCompletionListener {
+                softwareHaptics.stop()
                 playNext()
             }
             prepareAsync()
@@ -90,12 +114,14 @@ class HapticPlayerService : Service() {
 
     fun play() {
         mediaPlayer?.start()
+        syncHaptics()
         updateNotification()
         updatePlaybackState(true)
     }
 
     fun pause() {
         mediaPlayer?.pause()
+        softwareHaptics.stop()
         updateNotification()
         updatePlaybackState(false)
         stopForeground(STOP_FOREGROUND_DETACH)
@@ -118,6 +144,29 @@ class HapticPlayerService : Service() {
     fun getDuration(): Int = mediaPlayer?.duration ?: 0
     fun getCurrentPosition(): Int = mediaPlayer?.currentPosition ?: 0
     fun seekTo(pos: Int) { mediaPlayer?.seekTo(pos) }
+
+    private fun loadEnvelope(file: HapticFile) {
+        envelopeJob?.cancel()
+        envelope = null
+        if (!useSoftwareHaptics || !softwareHaptics.available) return
+        envelopeJob = scope.launch {
+            val env = withContext(Dispatchers.IO) { HapticEnvelope.load(applicationContext, file) }
+            if (playlist.getOrNull(currentIndex) == file) {
+                envelope = env
+                syncHaptics()
+            }
+        }
+    }
+
+    /** Restart the vibration waveform from the current playback position. */
+    private fun syncHaptics() {
+        val env = envelope
+        if (useSoftwareHaptics && env != null && isPlaying()) {
+            softwareHaptics.start(env, getCurrentPosition())
+        } else {
+            softwareHaptics.stop()
+        }
+    }
 
     private fun updatePlaybackState(playing: Boolean) {
         val state = if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
@@ -179,6 +228,8 @@ class HapticPlayerService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        softwareHaptics.stop()
+        scope.cancel()
         mediaPlayer?.release()
         mediaSession?.release()
         handler.removeCallbacks(progressRunnable)
