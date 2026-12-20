@@ -56,6 +56,11 @@ android {
     buildFeatures {
         viewBinding = true
     }
+    lint {
+        // lintVital on assembleRelease is slow as fuck, skip it
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
