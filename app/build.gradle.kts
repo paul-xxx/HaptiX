@@ -17,8 +17,6 @@ android {
         versionCode = System.getenv("HAPTIX_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("HAPTIX_VERSION_NAME") ?: "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
         ndk {
             abiFilters.add("armeabi-v7a")
             abiFilters.add("arm64-v8a")
@@ -76,7 +74,4 @@ dependencies {
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
 }

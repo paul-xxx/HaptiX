@@ -58,7 +58,7 @@ jobs:
           HAPTIX_KEYSTORE_PASSWORD: ${{ secrets.HAPTIX_KEYSTORE_PASSWORD }}
           HAPTIX_KEY_ALIAS: ${{ secrets.HAPTIX_KEY_ALIAS }}
           HAPTIX_KEY_PASSWORD: ${{ secrets.HAPTIX_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleDebug assembleRelease -x test -x lint
+        run: ./gradlew --no-daemon assembleDebug assembleRelease -x lint
 
       - name: Rename APKs
         run: |
