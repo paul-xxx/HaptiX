@@ -203,9 +203,15 @@ class FirstFragment : Fragment() {
     }
 
     private fun checkHapticSupport() {
-        if (!SoftwareHaptics.isNativeSupported()) {
-            Log.i("HaptiX", "Audio-coupled haptics not supported, using software vibration")
-            Toast.makeText(context, "No native audio haptics: using software vibration", Toast.LENGTH_LONG).show()
+        val isSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AudioManager.isHapticPlaybackSupported()
+        } else {
+            // API 30: no public check, haptic channels exist since API 29 — fall back to vibrator presence
+            val vibrator = ContextCompat.getSystemService(requireContext(), Vibrator::class.java)
+            vibrator?.hasVibrator() == true
+        }
+        if (!isSupported) {
+            Toast.makeText(context, "Haptic playback NOT supported on this device", Toast.LENGTH_LONG).show()
         }
     }
 
