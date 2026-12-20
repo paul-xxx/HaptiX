@@ -12,16 +12,29 @@ android {
 
     defaultConfig {
         applicationId = "com.empireb.haptix"
-        minSdk = 35
+        minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = System.getenv("HAPTIX_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("HAPTIX_VERSION_NAME") ?: "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
         ndk {
             abiFilters.add("armeabi-v7a")
             abiFilters.add("arm64-v8a")
+        }
+    }
+
+    val releaseKeystore = System.getenv("HAPTIX_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("HAPTIX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HAPTIX_KEY_ALIAS")
+                keyPassword = System.getenv("HAPTIX_KEY_PASSWORD")
+            }
         }
     }
 
@@ -32,7 +45,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            // Real key from CI secrets if present, otherwise debug key
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

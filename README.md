@@ -21,8 +21,8 @@ HaptiX performs a "hardcore" assembly of your audio:
 
 ## Installation
 
-1. Download the latest `app-debug.apk`.
-2. Install it on your Android device (requires Android 15+ for full feature support).
+1. Download the latest APK from [Releases](../../releases) or from the artifacts of the latest [Build APK](../../actions/workflows/build.yml) run.
+2. Install it on your Android device (requires **Android 11+**).
 3. Grant necessary permissions (Media access and Vibration).
 
 ## Compatibility
@@ -48,3 +48,16 @@ HaptiX performs a "hardcore" assembly of your audio:
 ## License
 
 This project uses FFmpeg Kit which is licensed under LGPL/GPL depending on the build.
+
+## CI builds
+
+Every push and pull request is built by GitHub Actions (`.github/workflows/build.yml`): debug and release APKs are uploaded as workflow artifacts. Pushing a tag like `v1.2.0` additionally creates a GitHub Release with the APKs attached.
+
+Release APKs are signed with your own key if these repository secrets are set (otherwise the debug key is used):
+
+| Secret | Value |
+| --- | --- |
+| `HAPTIX_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
+| `HAPTIX_KEYSTORE_PASSWORD` | keystore password |
+| `HAPTIX_KEY_ALIAS` | key alias |
+| `HAPTIX_KEY_PASSWORD` | key password |
